@@ -1,6 +1,6 @@
 # Kurve Handoff
 
-Branch `feat-moving-hue`, rebased onto upstream `luisbocanegra/kurve` main (3.6.1+, `5eee7d8`). Uncommitted. Remote `upstream` = https://github.com/luisbocanegra/kurve.git.
+Branch `feat-moving-hue`, rebased onto upstream `luisbocanegra/plasma-audio-visualizer` main (3.6.1+, `5eee7d8`). Uncommitted. Remote `upstream` = https://github.com/luisbocanegra/plasma-audio-visualizer.git.
 
 ## Rendering (components/Visualizer.qml)
 

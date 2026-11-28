@@ -4,7 +4,7 @@
 - Read this first, then `HANDOFF.md` (architecture notes) and `git log -1` on `feat-moving-hue`.
 - Task: `moving-hue` (no ticket).
 - Last updated: 2026-11-28T10:58+01:00.
-- Current branch: `feat-moving-hue` (fork `ryad-lindner/kurve`), based on upstream `luisbocanegra/kurve` main `5eee7d8`.
+- Current branch: `feat-moving-hue` (fork `ryad-lindner/plasma-audio-visualizer`), based on upstream `luisbocanegra/plasma-audio-visualizer` main `5eee7d8`.
 - Next action: visual QA of the modes listed under Verification, then decide whether to open a PR to the fork's `main` or upstream.
 
 ## Purpose
@@ -16,7 +16,7 @@ Moving hue/list color animation, GPU rendering, 3D shadows and desktop auto-size
 - Not done: no upstream PR; circle wave GPU shader removed (Canvas handles it); outer shadow cost scales with its size; wave stroke reach capped at 16 segments.
 
 ## Key Context
-- Remotes: `origin` = fork (SSH key may need an unlocked agent; HTTPS via `gh` works), `upstream` = luisbocanegra/kurve. Never push to upstream.
+- Remotes: `origin` = fork (SSH key may need an unlocked agent; HTTPS via `gh` works), `upstream` = luisbocanegra/plasma-audio-visualizer. Never push to upstream.
 - A Plasma/Discover widget update replaced the dev install with upstream 3.6.1 once, which looked like "hue stopped moving". Check the installed `metadata.json` version first when behavior looks like stock upstream.
 - User preferences: performance matters most; translucent ghostty over the desktop widget should still show the visualizer (accepted: it then keeps running at full cost).
 - Visual check without disturbing the user for long: toggle Show Desktop via `qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Show Desktop"`, screenshot with `spectacle -b -n -f -o <file>`.
