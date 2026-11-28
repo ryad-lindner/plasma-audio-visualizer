@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 import "./components"
 
 KCM.SimpleKCM {
@@ -42,6 +43,8 @@ KCM.SimpleKCM {
 
     property alias cfg_pauseOnFullScreenWindow: pauseOnFullScreenWindow.checked
     property alias cfg_pauseOnMaximizedWindow: pauseOnMaximizedWindow.checked
+    property alias cfg_pauseWhenCovered: pauseWhenCovered.checked
+    property alias cfg_pauseIgnoredApps: pauseIgnoredApps.text
 
     PactlList {
         id: pactl
@@ -172,6 +175,28 @@ KCM.SimpleKCM {
             CheckBox {
                 id: pauseOnMaximizedWindow
                 text: i18n("Maximized window")
+            }
+            RowLayout {
+                visible: Plasmoid.location === PlasmaCore.Types.Floating
+                CheckBox {
+                    id: pauseWhenCovered
+                    text: i18n("Widget covered by a window")
+                }
+                Kirigami.ContextualHelpButton {
+                    toolTipText: i18n("Pauses while a single window fully covers the desktop widget, unless Show Desktop is active.")
+                }
+            }
+            RowLayout {
+                visible: Plasmoid.location === PlasmaCore.Types.Floating
+                enabled: pauseWhenCovered.checked
+                Kirigami.FormData.label: i18n("Translucent apps:")
+                TextField {
+                    id: pauseIgnoredApps
+                    placeholderText: "com.mitchellh.ghostty, konsole"
+                }
+                Kirigami.ContextualHelpButton {
+                    toolTipText: i18n("Comma-separated app ids, or their last segment (e.g. ghostty), whose windows never count as covering the widget, such as terminals with a transparent background.")
+                }
             }
 
             Kirigami.Separator {

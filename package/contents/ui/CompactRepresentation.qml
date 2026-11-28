@@ -11,10 +11,22 @@ import "code/utils.js" as Utils
 Item {
     id: root
 
-    Layout.preferredWidth: Plasmoid.configuration.expanding || main.onDesktop ? -1 : content.implicitWidth
-    Layout.preferredHeight: Plasmoid.configuration.expanding || main.onDesktop ? -1 : content.implicitHeight
-    Layout.minimumWidth: Plasmoid.configuration.expanding ? (main.horizontal ? Plasmoid.configuration.minimumLength : -1) : Layout.preferredWidth
-    Layout.minimumHeight: Plasmoid.configuration.expanding ? (!main.horizontal ? Plasmoid.configuration.minimumLength : -1) : Layout.preferredHeight
+    Layout.preferredWidth: {
+        if (desktopAutoSize) return desktopScreenRect.width;
+        return Plasmoid.configuration.expanding || main.onDesktop ? -1 : content.implicitWidth;
+    }
+    Layout.preferredHeight: {
+        if (desktopAutoSize) return desktopScreenRect.height;
+        return Plasmoid.configuration.expanding || main.onDesktop ? -1 : content.implicitHeight;
+    }
+    Layout.minimumWidth: {
+        if (desktopAutoSize) return desktopScreenRect.width;
+        return Plasmoid.configuration.expanding ? (main.horizontal ? Plasmoid.configuration.minimumLength : -1) : Layout.preferredWidth;
+    }
+    Layout.minimumHeight: {
+        if (desktopAutoSize) return desktopScreenRect.height;
+        return Plasmoid.configuration.expanding ? (!main.horizontal ? Plasmoid.configuration.minimumLength : -1) : Layout.preferredHeight;
+    }
     Layout.fillHeight: main.horizontal || Plasmoid.configuration.expanding || main.onDesktop
     Layout.fillWidth: !main.horizontal || Plasmoid.configuration.expanding || main.onDesktop
 
@@ -95,6 +107,14 @@ Item {
         return config;
     }
     property bool drawInactiveBlocks: Plasmoid.configuration.drawInactiveBlocks
+    property bool desktopAutoSize: main.onDesktop && Plasmoid.configuration.desktopAutoSize
+    property bool outerShadowEnabled: Plasmoid.configuration.outerShadowEnabled
+    property int outerShadowH: Plasmoid.configuration.outerShadowH
+    property int outerShadowV: Plasmoid.configuration.outerShadowV
+    property bool innerShadowEnabled: Plasmoid.configuration.innerShadowEnabled
+    property int innerShadowH: Plasmoid.configuration.innerShadowH
+    property int innerShadowV: Plasmoid.configuration.innerShadowV
+    property rect desktopScreenRect: Plasmoid.containment.screenGeometry
 
     RowLayout {
         id: content
@@ -120,6 +140,12 @@ Item {
             waveFillColorsCfg: root.waveFillColorsCfg
             inactiveBlockColorsCfg: root.inactiveBlockColorsCfg
             drawInactiveBlocks: root.drawInactiveBlocks
+            outerShadowEnabled: root.outerShadowEnabled
+            outerShadowH: root.outerShadowH
+            outerShadowV: root.outerShadowV
+            innerShadowEnabled: root.innerShadowEnabled
+            innerShadowH: root.innerShadowH
+            innerShadowV: root.innerShadowV
             waveSimulateWaveform: root.waveSimulateWaveform
             waveform: root.waveform
             values: {
@@ -134,6 +160,7 @@ Item {
                 return values;
             }
             debugMode: Plasmoid.configuration.debugMode
+            running: cava.running
             visible: !cava.hasError && !cava.idle
             fixVertical: !main.horizontal
             Layout.preferredWidth: {

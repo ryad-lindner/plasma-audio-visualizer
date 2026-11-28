@@ -199,32 +199,49 @@ Kirigami.FormLayout {
         id: animationCheckbox
 
         Kirigami.FormData.label: i18n("Animation:")
-        checked: root.config.animation.enabled
+        checked: root.config.animation?.enabled ?? false
         onCheckedChanged: {
+            if (!root.config.animation) return;
             root.config.animation.enabled = checked;
             root.updateConfig();
-            // ensure valid option is checked as single and accent are
-            // disabled in animated mode
-            if (checked && (root.config.sourceType <= 1 || root.config.sourceType >= 4))
+            if (checked && root.config.sourceType !== Enum.ColorSourceType.List && root.config.sourceType !== Enum.ColorSourceType.Hue)
                 listColorRadio.checked = true;
         }
-        visible: false
+        visible: root.config.sourceType === Enum.ColorSourceType.List || root.config.sourceType === Enum.ColorSourceType.Hue
     }
 
-    SpinBox {
-        id: animationInterval
-
+    RowLayout {
         Kirigami.FormData.label: i18n("Interval (ms):")
-        from: 0
-        to: 30000
-        stepSize: 100
-        value: root.config.animation.interval
-        onValueModified: {
-            root.config.animation.interval = value;
-            root.updateConfig();
-        }
+        visible: animationCheckbox.visible
         enabled: animationCheckbox.checked
-        visible: false
+
+        Slider {
+            id: animIntervalSlider
+            from: 10
+            to: 2000
+            stepSize: 10
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 8
+            value: root.config.animation?.interval ?? 100
+            onValueChanged: {
+                if (!pressed || !root.config.animation) return;
+                root.config.animation.interval = Math.round(value);
+                animationInterval.value = Math.round(value);
+                root.updateConfig();
+            }
+        }
+        SpinBox {
+            id: animationInterval
+            from: 10
+            to: 30000
+            stepSize: 10
+            value: root.config.animation?.interval ?? 100
+            onValueModified: {
+                if (!root.config.animation) return;
+                root.config.animation.interval = value;
+                animIntervalSlider.value = value;
+                root.updateConfig();
+            }
+        }
     }
 
     SpinBox {
@@ -234,13 +251,55 @@ Kirigami.FormLayout {
         from: 0
         to: animationInterval.value
         stepSize: 100
-        value: root.config.animation.smoothing
+        value: root.config.animation?.smoothing ?? 0
         onValueModified: {
+            if (!root.config.animation) return;
             root.config.animation.smoothing = value;
             root.updateConfig();
         }
         enabled: animationCheckbox.checked
-        visible: false
+        visible: animationCheckbox.visible
+    }
+
+    RowLayout {
+        Kirigami.FormData.label: i18n("Direction:")
+        visible: animationCheckbox.visible && animationCheckbox.checked
+
+        RadioButton {
+            id: animForwardRadio
+            text: i18n("Forward")
+            ButtonGroup.group: animDirectionGroup
+            checked: (root.config.animation?.direction ?? 1) === 1
+            onClicked: root.setAnimationDirection(1)
+        }
+        RadioButton {
+            id: animBackwardRadio
+            text: i18n("Backward")
+            ButtonGroup.group: animDirectionGroup
+            checked: (root.config.animation?.direction ?? 1) === -1
+            onClicked: root.setAnimationDirection(-1)
+        }
+    }
+
+    ButtonGroup {
+        id: animDirectionGroup
+    }
+
+    function setAnimationDirection(direction) {
+        if (!root.config.animation) return;
+        root.config.animation.direction = direction;
+        root.updateConfig();
+    }
+
+    CheckBox {
+        Kirigami.FormData.label: i18n("Full spectrum:")
+        checked: root.config.animation?.perBar ?? false
+        visible: animationCheckbox.visible && animationCheckbox.checked && root.config.sourceType === Enum.ColorSourceType.Hue
+        onCheckedChanged: {
+            if (!root.config.animation) return;
+            root.config.animation.perBar = checked;
+            root.updateConfig();
+        }
     }
 
     RowLayout {

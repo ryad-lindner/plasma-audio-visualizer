@@ -4,6 +4,7 @@ import org.kde.kirigami as Kirigami
 
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
+import org.kde.kwindowsystem
 import "code/enum.js" as Enum
 import "code/utils.js" as Utils
 
@@ -19,6 +20,21 @@ PlasmoidItem {
     property bool stopCava: Plasmoid.configuration._stopCava
     property bool disableLeftClick: Plasmoid.configuration.disableLeftClick
     property real minimumDimension: Math.min(main.width, main.height)
+
+    Binding {
+        when: Plasmoid.configuration.desktopAutoSize && main.onDesktop
+        target: main
+        property: "width"
+        value: Plasmoid.containment.screenGeometry.width
+        restoreMode: Binding.RestoreBindingOrValue
+    }
+    Binding {
+        when: Plasmoid.configuration.desktopAutoSize && main.onDesktop
+        target: main
+        property: "height"
+        value: Plasmoid.containment.screenGeometry.height
+        restoreMode: Binding.RestoreBindingOrValue
+    }
 
     property int barGap: {
         if (Plasmoid.configuration.visualizerStyle === Enum.VisualizerStyles.Wave) {
@@ -55,7 +71,25 @@ PlasmoidItem {
 
     property bool pauseFullScreen: Plasmoid.configuration.pauseOnFullScreenWindow
     property bool pauseMaximized: Plasmoid.configuration.pauseOnMaximizedWindow
-    property bool pauseByWindow: (pauseMaximized && tasksModel.maximizedExists) || (pauseFullScreen && tasksModel.fullScreenExists)
+    property bool pauseCovered: onDesktop && !editMode && Plasmoid.configuration.pauseWhenCovered
+        && tasksModel.widgetCovered && !KWindowSystem.showingDesktop
+    property bool pauseByWindow: pauseCovered || (pauseMaximized && tasksModel.maximizedExists) || (pauseFullScreen && tasksModel.fullScreenExists)
+
+    // Global rect of the widget part not under panels. The desktop view fills its screen,
+    // so scene coordinates and availableScreenRect are both screen-relative.
+    function widgetScreenRect() {
+        const p = main.mapToItem(null, 0, 0);
+        const sg = Plasmoid.containment.screenGeometry;
+        const ar = Plasmoid.containment.availableScreenRect;
+        const x1 = Math.max(p.x, ar.x);
+        const y1 = Math.max(p.y, ar.y);
+        const x2 = Math.min(p.x + main.width, ar.x + ar.width);
+        const y2 = Math.min(p.y + main.height, ar.y + ar.height);
+        return Qt.rect(sg.x + x1, sg.y + y1, Math.max(0, x2 - x1), Math.max(0, y2 - y1));
+    }
+    onPauseCoveredChanged: logger.debug("pauseCovered:", pauseCovered)
+    onWidthChanged: tasksModel.update()
+    onHeightChanged: tasksModel.update()
 
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
 
@@ -106,6 +140,7 @@ PlasmoidItem {
     onEditModeChanged: {
         logger.debug("editMode:", editMode);
         updateStatus();
+        tasksModel.update();
     }
 
     Cava {
@@ -147,6 +182,10 @@ PlasmoidItem {
         }
         onRunningChanged: {
             main.logger.info("cava.running:", running);
+            // the process monitor starts cava on its own when the command changes, e.g. at startup
+            if (running && (main.pauseByWindow || main.stopCava)) {
+                cava.stop();
+            }
             main.updateStatus();
         }
     }
@@ -185,6 +224,10 @@ PlasmoidItem {
     // hide default tooltip
     toolTipMainText: ""
     toolTipSubText: ""
+    Component.onDestruction: {
+        cava.stop();
+    }
+
     Connections {
         target: Qt.application
         function onAboutToQuit() {
@@ -205,6 +248,8 @@ PlasmoidItem {
     TasksModel {
         id: tasksModel
         screenGeometry: Plasmoid.containment.screenGeometry
+        widgetRect: main.onDesktop ? main.widgetScreenRect : null
+        ignoredApps: Plasmoid.configuration.pauseIgnoredApps.split(",").map(s => s.trim().toLowerCase()).filter(s => s !== "")
     }
 
     onPauseByWindowChanged: {

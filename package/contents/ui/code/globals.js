@@ -30,6 +30,13 @@ const baseBarColors = {
   },
   hueStart: 0,
   hueEnd: 360,
+  animation: {
+    enabled: false,
+    interval: 100,
+    smoothing: 0,
+    direction: 1,
+    perBar: false,
+  },
 };
 
 const baseWaveFillColors = {
@@ -54,6 +61,13 @@ const baseWaveFillColors = {
   },
   hueStart: 0,
   hueEnd: 360,
+  animation: {
+    enabled: false,
+    interval: 100,
+    smoothing: 0,
+    direction: 1,
+    perBar: false,
+  },
 };
 
 const baseInactiveBlockColors = {
@@ -78,4 +92,11 @@ const baseInactiveBlockColors = {
   },
   hueStart: 0,
   hueEnd: 360,
+  animation: {
+    enabled: false,
+    interval: 100,
+    smoothing: 0,
+    direction: 1,
+    perBar: false,
+  },
 };

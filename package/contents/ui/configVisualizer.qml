@@ -36,6 +36,13 @@ KCM.SimpleKCM {
     property alias cfg_length: lengthSpinbox.value
     property alias cfg_minimumLength: minimumLengthSpinbox.value
     property int cfg_orientation
+    property alias cfg_desktopAutoSize: desktopAutoSizeCheckbox.checked
+    property alias cfg_outerShadowEnabled: outerShadowCheckbox.checked
+    property alias cfg_outerShadowH: outerShadowHSpinbox.value
+    property alias cfg_outerShadowV: outerShadowVSpinbox.value
+    property alias cfg_innerShadowEnabled: innerShadowCheckbox.checked
+    property alias cfg_innerShadowH: innerShadowHSpinbox.value
+    property alias cfg_innerShadowV: innerShadowVSpinbox.value
 
     readonly property bool vertical: {
         if (Plasmoid.formFactor == PlasmaCore.Types.Vertical) {
@@ -204,6 +211,12 @@ KCM.SimpleKCM {
                 Kirigami.FormData.label: i18n("Fill panel thickness:")
             }
 
+            CheckBox {
+                id: desktopAutoSizeCheckbox
+                visible: Plasmoid.location === PlasmaCore.Types.Floating
+                Kirigami.FormData.label: i18n("Fill screen:")
+            }
+
             RowLayout {
                 Kirigami.FormData.label: root.cfg_visualizerStyle === Enum.VisualizerStyles.Wave ? i18n("Centered wave:") : i18n("Centered bars:")
                 CheckBox {
@@ -260,6 +273,48 @@ KCM.SimpleKCM {
                 from: 0
                 to: 999
                 enabled: root.cfg_visualizerStyle === Enum.VisualizerStyles.Blocks
+            }
+
+            Kirigami.Separator {
+                Kirigami.FormData.isSection: true
+                Kirigami.FormData.label: i18n("Shadow")
+            }
+
+            CheckBox {
+                id: outerShadowCheckbox
+                Kirigami.FormData.label: i18n("Drop shadow:")
+            }
+            SpinBox {
+                id: outerShadowHSpinbox
+                Kirigami.FormData.label: i18n("Shadow width (H):")
+                enabled: outerShadowCheckbox.checked
+                from: 0
+                to: 100
+            }
+            SpinBox {
+                id: outerShadowVSpinbox
+                Kirigami.FormData.label: i18n("Shadow height (V):")
+                enabled: outerShadowCheckbox.checked
+                from: 0
+                to: 100
+            }
+            CheckBox {
+                id: innerShadowCheckbox
+                Kirigami.FormData.label: i18n("3D depth:")
+            }
+            SpinBox {
+                id: innerShadowHSpinbox
+                Kirigami.FormData.label: i18n("Depth width (H):")
+                enabled: innerShadowCheckbox.checked
+                from: 0
+                to: 100
+            }
+            SpinBox {
+                id: innerShadowVSpinbox
+                Kirigami.FormData.label: i18n("Depth height (V):")
+                enabled: innerShadowCheckbox.checked
+                from: 0
+                to: 100
             }
         }
 

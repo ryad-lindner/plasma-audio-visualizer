@@ -9,6 +9,11 @@ Item {
     property bool maximizedExists: false
     property bool fullScreenExists: false
     property bool visibleExists: false
+    property bool widgetCovered: false
+    // function returning the widget's global rect, or null to skip the coverage check
+    property var widgetRect: null
+    // lowercase app ids (or their last dot segment) of see-through windows that never cover the widget
+    property list<string> ignoredApps: []
     property var abstractTasksModel: TaskManager.AbstractTasksModel
     property var isMaximized: abstractTasksModel.IsMaximized
     property var isActive: abstractTasksModel.IsActive
@@ -36,11 +41,18 @@ Item {
         return highestTask;
     }
 
+    function isIgnoredApp(appId) {
+        const id = (appId || "").toLowerCase();
+        return ignoredApps.some(e => id === e || id.endsWith("." + e));
+    }
+
     function updateWindowsInfo() {
         let activeCount = 0;
         let visibleCount = 0;
         let maximizedCount = 0;
         let fullScreenCount = 0;
+        let covered = false;
+        const r = widgetRect ? widgetRect() : null;
         for (var i = 0; i < tasksModel.count; i++) {
             const currentTask = tasksModel.index(i, 0);
             if (currentTask === undefined || !tasksModel.data(currentTask, isWindow))
@@ -50,6 +62,10 @@ Item {
                 continue;
 
             visibleCount += 1;
+            if (r && !covered && !isIgnoredApp(tasksModel.data(currentTask, abstractTasksModel.AppId))) {
+                const g = tasksModel.data(currentTask, abstractTasksModel.Geometry);
+                covered = g.x <= r.x && g.y <= r.y && g.x + g.width >= r.x + r.width && g.y + g.height >= r.y + r.height;
+            }
             if (tasksModel.data(currentTask, isMaximized))
                 maximizedCount += 1;
 
@@ -81,6 +97,7 @@ Item {
         fullScreenExists = _fullScreenExists;
         maximizedExists = _maximizedExists;
         visibleExists = _visibleExists;
+        widgetCovered = covered;
     }
 
     Connections {

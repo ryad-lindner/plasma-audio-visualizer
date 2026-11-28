@@ -93,11 +93,12 @@ function waveRect(ctx, canvas) {
   const maxValue = canvasHeight;
   const barCount = canvas.barCount;
   const barWidth = canvas.barWidth;
-  const centeredBars = canvas.centeredBars && !canvas.waveform;
+  const waveform = canvas.waveform;
+  const centeredBars = canvas.centeredBars && !waveform;
   const fillWave = canvas.fillWave;
   const values = canvas.values;
   const waveMode = canvas.waveMode;
-  const waveSimulateWaveform = canvas.waveSimulateWaveform && !canvas.waveform;
+  const waveSimulateWaveform = canvas.waveSimulateWaveform && !waveform;
   const spacing = canvas.spacing;
 
   if (barCount < 2) {
@@ -439,6 +440,7 @@ function triangleSquareCircle(ctx, canvas) {
   const fillWave = canvas.fillWave;
   const values = canvas.values;
   const waveMode = canvas.waveMode;
+  const circleModeFill = canvas.circleModeFill;
 
   if (barCount < 2) {
     return;

@@ -27,6 +27,20 @@ function getRandomColor(h, s, l, a) {
   return Qt.hsla(h, s, l, a);
 }
 
+function lerpColor(c0, c1, t) {
+  // HSL interpolation with shortest-path hue to avoid desaturated midpoints
+  let h0 = c0.hslHue < 0 ? c1.hslHue : c0.hslHue; // fallback for achromatic
+  let h1 = c1.hslHue < 0 ? c0.hslHue : c1.hslHue;
+  let diff = h1 - h0;
+  if (diff > 0.5) diff -= 1.0;
+  if (diff < -0.5) diff += 1.0;
+  const h = ((h0 + diff * t) + 1.0) % 1.0;
+  const s = c0.hslSaturation + (c1.hslSaturation - c0.hslSaturation) * t;
+  const l = c0.hslLightness + (c1.hslLightness - c0.hslLightness) * t;
+  const a = c0.a + (c1.a - c0.a) * t;
+  return Qt.hsla(h, s, l, a);
+}
+
 function scaleSaturation(color, saturation) {
   return Qt.hsla(color.hslHue, saturation, color.hslLightness, color.a);
 }
@@ -104,7 +118,10 @@ function buildCanvasGradient(ctx, smooth, gradientStops, orientation, height, wi
   return gradient;
 }
 
-function getColors(barColorsCfg, barCount, themeColor) {
+function getColors(barColorsCfg, barCount, themeColor, animationOffset) {
+  animationOffset = animationOffset ?? 0;
+  const animEnabled = (barColorsCfg.animation && barColorsCfg.animation.enabled) || false;
+  const perBar = (barColorsCfg.animation && barColorsCfg.animation.perBar) || false;
   const saturationEnabled = barColorsCfg.saturationEnabled;
   const saturation = barColorsCfg.saturation;
   const lightnessEnabled = barColorsCfg.lightnessEnabled;
@@ -126,7 +143,19 @@ function getColors(barColorsCfg, barCount, themeColor) {
     colors.push(adjustColor(color, saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
   }
   if (colorSourceType === Enum.ColorSourceType.List) {
-    colors = barColorsCfg.list.map(c => adjustColor(hexToQtColor(c), saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+    const list = barColorsCfg.list;
+    const listLen = list.length;
+    if (listLen > 0 && animEnabled) {
+      const parsed = list.map(hexToQtColor);
+      for (let i = 0; i < barCount; i++) {
+        const t = ((i * listLen / barCount + animationOffset) % listLen + listLen) % listLen;
+        const idx0 = Math.floor(t) % listLen;
+        const idx1 = (idx0 + 1) % listLen;
+        colors.push(adjustColor(lerpColor(parsed[idx0], parsed[idx1], t - Math.floor(t)), saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+      }
+    } else {
+      colors = barColorsCfg.list.map(c => adjustColor(hexToQtColor(c), saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+    }
   }
   if (colorSourceType === Enum.ColorSourceType.Random) {
     for (let i = 0; i < barCount; i++) {
@@ -136,9 +165,23 @@ function getColors(barColorsCfg, barCount, themeColor) {
   if (colorSourceType === Enum.ColorSourceType.Hue) {
     const start = hueStart / 360;
     const end = hueEnd / 360;
-    for (let i = 0; i < barCount; i++) {
-      let c = Qt.hsla(start + ((i / barCount) * (end - start)), 0.8, 0.7, 1.0);
-      colors.push(adjustColor(c, saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+    const range = end - start;
+    if (animEnabled && perBar) {
+      for (let i = 0; i < barCount; i++) {
+        const hue = ((i / barCount + animationOffset / 360) % 1 + 1) % 1;
+        colors.push(adjustColor(Qt.hsla(hue, 0.8, 0.7, 1.0), saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+      }
+    } else if (animEnabled) {
+      const shift = animationOffset / 360;
+      for (let i = 0; i < barCount; i++) {
+        const hue = ((start + shift + (i / barCount) * range) % 1 + 1) % 1;
+        colors.push(adjustColor(Qt.hsla(hue, 0.8, 0.7, 1.0), saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+      }
+    } else {
+      for (let i = 0; i < barCount; i++) {
+        let c = Qt.hsla(start + ((i / barCount) * (end - start)), 0.8, 0.7, 1.0);
+        colors.push(adjustColor(c, saturationEnabled, saturation, lightnessEnabled, lightness, alpha));
+      }
     }
   }
   if (reverseList) {

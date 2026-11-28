@@ -184,6 +184,14 @@
     <entry name="pauseOnMaximizedWindow" type="Bool">
       <default>false</default>
     </entry>
+    <!-- desktop widget only -->
+    <entry name="pauseWhenCovered" type="Bool">
+      <default>true</default>
+    </entry>
+    <!-- comma-separated app ids (or their last segment) of translucent windows ignored by pauseWhenCovered -->
+    <entry name="pauseIgnoredApps" type="String">
+      <default></default>
+    </entry>
     <!-- for wave rect only -->
     <entry name="waveSimulateWaveform" type="Bool">
       <default>false</default>
@@ -191,6 +199,27 @@
     <!-- for wave rect only -->
     <entry name="pinnedDownSides" type="Bool">
       <default>false</default>
+    </entry>
+    <entry name="desktopAutoSize" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="outerShadowEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="outerShadowH" type="Int">
+      <default>12</default>
+    </entry>
+    <entry name="outerShadowV" type="Int">
+      <default>8</default>
+    </entry>
+    <entry name="innerShadowEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="innerShadowH" type="Int">
+      <default>8</default>
+    </entry>
+    <entry name="innerShadowV" type="Int">
+      <default>5</default>
     </entry>
   </group>
 </kcfg>
