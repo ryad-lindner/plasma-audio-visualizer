@@ -32,7 +32,7 @@ Moving hue/list color animation, GPU rendering, 3D shadows and desktop auto-size
 - `package/contents/ui/components/Visualizer.qml`, `package/contents/ui/shaders/*.frag` (+ `.qsb`), `package/contents/ui/main.qml`, `package/contents/ui/TasksModel.qml`, `package/contents/ui/code/utils.js`, `package/contents/ui/components/FormColors.qml`, `package/contents/ui/configCava.qml`, `package/contents/ui/configVisualizer.qml`, `package/contents/config/main.xml`, `Makefile`, `HANDOFF.md`.
 
 ## Verification
-- Run: `make shaders`, `qmllint` (syntax), `node --check` on JS, `xmllint --noout package/contents/config/main.xml`, `make install && make replace` with a clean plasmashell journal.
+- Run: `make shaders`, `/usr/lib/qt6/bin/qmllint` (`/usr/bin/qmllint` is Qt 5 and rejects Qt 6 syntax), `node --check` on JS, `xmllint --noout package/contents/config/main.xml`, `make install && make replace` with a clean plasmashell journal.
 - Manual: rect rounded centered bars render; hue moves (pixel colors differ 1.5 s apart); cava stops when an opaque window covers the widget and resumes on Show Desktop; runs under ignored ghostty. plasmashell CPU about 0.2% paused vs 3.8% running.
 - Still needed: on-screen QA of circle bars/blocks, centered blocks, wave rect with fill, vertical gradients, inner/outer shadow, Canvas fallback modes.
 
