@@ -114,6 +114,7 @@ Item {
     property bool innerShadowEnabled: Plasmoid.configuration.innerShadowEnabled
     property int innerShadowH: Plasmoid.configuration.innerShadowH
     property int innerShadowV: Plasmoid.configuration.innerShadowV
+    property real motionBlur: Plasmoid.configuration.motionBlur / 100
     property rect desktopScreenRect: Plasmoid.containment.screenGeometry
 
     RowLayout {
@@ -146,6 +147,7 @@ Item {
             innerShadowEnabled: root.innerShadowEnabled
             innerShadowH: root.innerShadowH
             innerShadowV: root.innerShadowV
+            motionBlur: root.motionBlur
             waveSimulateWaveform: root.waveSimulateWaveform
             waveform: root.waveform
             values: {

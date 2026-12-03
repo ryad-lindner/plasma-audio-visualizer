@@ -15,7 +15,7 @@ Hybrid renderer. `useGpu` selects:
 GPU shaders reproduce the Canvas geometry of `drawCanvas.js` (circle = annular wedges with `spacing / innerRadius` gap, start at 12 o'clock, `(i + 0.5) * step`). When upstream changes drawCanvas geometry, update the matching shader.
 
 Textures:
-- `dataCanvas`: `barCount × 1`, value/height packed 16 bit (R high byte, G low byte), `smooth: false`. Every shader decodes via `decodeValue()`.
+- `dataCanvas`: `barCount × 1`, value/height packed 16 bit (R high byte, G low byte), `smooth: false`. Every shader decodes via `decodeValue()`. B = previous paint's value at 8 bit for motion blur (config `motionBlur`, GPU bars rect/circle only): coverage is computed analytically (`requiredNorm()`), and `blurSettleTimer` repaints once after data stops so no trail stays frozen.
 - `ColorTexture` (inline component): width = `rendererWidth`, height 1 unless a vertical gradient is needed. Per-bar colors (list length == barCount; rect: horizontal orientation, circle: animated List/Hue only) become solid columns sampled by bar index (angular in circle mode); everything else is a gradient, sampled radially in circle mode (`radialColors` uniform) like upstream's radial Canvas gradient. Textures only repaint while their renderer is `active`.
 - Outer shadow: `layer.effect` on `shadowWrapper` (`outer_shadow.frag`), applies to GPU and Canvas output. Inner 3D depth is GPU only.
 

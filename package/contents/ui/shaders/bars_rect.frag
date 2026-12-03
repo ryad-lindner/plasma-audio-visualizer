@@ -16,6 +16,7 @@ layout(std140, binding = 0) uniform buf {
     float shadowAlpha;
     vec2  sourceSize;
     float hueShift;
+    float motionBlur;
 } ubuf;
 
 layout(binding = 1) uniform sampler2D dataTex;
@@ -56,10 +57,16 @@ vec4 shiftHue(vec4 c, float shift) {
     return vec4(hsl2rgb(hsl) * c.a, c.a);
 }
 
-// dataTex packs value/height as 16 bit: R = high byte, G = low byte
+// dataTex packs value/height as 16 bit (R = high byte, G = low byte); B = previous paint's value at 8 bit
 float decodeValue(float barIndex) {
     vec4 t = texture(dataTex, vec2((barIndex + 0.5) / ubuf.barCount, 0.5));
     return (floor(t.r * 255.0 + 0.5) * 256.0 + floor(t.g * 255.0 + 0.5)) / 65535.0;
+}
+
+// Previous value; within 8-bit precision of the current one it counts as unchanged, so still bars stay sharp
+float decodePrevValue(float barIndex, float current) {
+    float prev = floor(texture(dataTex, vec2((barIndex + 0.5) / ubuf.barCount, 0.5)).b * 255.0 + 0.5) / 255.0;
+    return abs(prev - current) <= 0.5 / 255.0 ? current : prev;
 }
 
 float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
@@ -67,6 +74,66 @@ float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
     vec2 ba = b - a;
     float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-10), 0.0, 1.0);
     return length(pa - ba * h) - r;
+}
+
+// Straight part of a rounded bar at full height
+float lineSpan() {
+    return max(ubuf.sourceSize.y - ubuf.barWidth, 1.0);
+}
+
+// Same geometry as the Canvas renderer: plain rect or capsule (line with round caps), from the base or centered
+bool insideBar(float norm, float localX, float yPx) {
+    if (ubuf.roundedBars < 0.5) {
+        float barHeightPx = norm * ubuf.sourceSize.y;
+        if (ubuf.centeredBars < 0.5) {
+            return yPx >= 0.0 && yPx < barHeightPx;
+        }
+        return abs(yPx - ubuf.sourceSize.y / 2.0) < barHeightPx / 2.0;
+    }
+    float radius = ubuf.barWidth / 2.0;
+    float lineLen = norm * lineSpan();
+    if (ubuf.centeredBars < 0.5) {
+        return sdCapsule(vec2(localX, yPx), vec2(0.0, radius), vec2(0.0, radius + lineLen), radius) <= 0.0;
+    }
+    float centerY = ubuf.sourceSize.y / 2.0;
+    float halfLen = lineLen / 2.0;
+    return sdCapsule(vec2(localX, yPx), vec2(0.0, centerY - halfLen), vec2(0.0, centerY + halfLen), radius) <= 0.0;
+}
+
+// Smallest normalized height at which the pixel lies inside the bar (> 1 if never); the bar shapes nest, so
+// the pixel is inside for every height above it
+float requiredNorm(float localX, float yPx) {
+    if (ubuf.roundedBars < 0.5) {
+        float y = ubuf.centeredBars < 0.5 ? yPx : 2.0 * abs(yPx - ubuf.sourceSize.y / 2.0);
+        return y / ubuf.sourceSize.y;
+    }
+    float radius = ubuf.barWidth / 2.0;
+    if (abs(localX) > radius) {
+        return 2.0;
+    }
+    float dy = sqrt(radius * radius - localX * localX);
+    float len;
+    if (ubuf.centeredBars < 0.5) {
+        if (yPx < radius - dy) {
+            return 2.0;
+        }
+        len = max(0.0, yPx - radius - dy);
+    } else {
+        len = max(0.0, 2.0 * (abs(yPx - ubuf.sourceSize.y / 2.0) - dy));
+    }
+    return len / lineSpan();
+}
+
+// Motion blur: fraction of the shutter interval (the last motionBlur part of the frame step, height moving
+// linearly) during which the pixel is inside the bar
+float barCoverage(float norm, float prevNorm, float localX, float yPx) {
+    float start = mix(prevNorm, norm, 1.0 - ubuf.motionBlur);
+    float lo = min(start, norm);
+    float hi = max(start, norm);
+    if (hi - lo < 1e-6) {
+        return insideBar(norm, localX, yPx) ? 1.0 : 0.0;
+    }
+    return clamp((hi - requiredNorm(localX, yPx)) / (hi - lo), 0.0, 1.0);
 }
 
 void main() {
@@ -87,37 +154,17 @@ void main() {
         return;
     }
 
-    float norm = clamp(decodeValue(barIndex), 1.0 / ubuf.sourceSize.y, 1.0);
+    float minNorm = 1.0 / ubuf.sourceSize.y;
+    float value = decodeValue(barIndex);
+    float norm = clamp(value, minNorm, 1.0);
+    float prevNorm = clamp(decodePrevValue(barIndex, value), minNorm, 1.0);
     float barHeightPx = norm * ubuf.sourceSize.y;
-
-    bool insideBar = false;
-    float sdf = 0.0;
 
     float localX = posInCycle - ubuf.barWidth / 2.0;
     float radius = ubuf.barWidth / 2.0;
 
-    if (ubuf.roundedBars < 0.5) {
-        if (ubuf.centeredBars < 0.5) {
-            insideBar = (yPx >= 0.0 && yPx < barHeightPx);
-        } else {
-            float centerY = ubuf.sourceSize.y / 2.0;
-            float halfHeight = barHeightPx / 2.0;
-            insideBar = (abs(yPx - centerY) < halfHeight);
-        }
-    } else {
-        // Rounded capsule tips, same geometry as the Canvas renderer (line with round caps)
-        float lineLen = norm * (ubuf.sourceSize.y - ubuf.barWidth);
-        if (ubuf.centeredBars < 0.5) {
-            sdf = sdCapsule(vec2(localX, yPx), vec2(0.0, radius), vec2(0.0, radius + lineLen), radius);
-        } else {
-            float centerY = ubuf.sourceSize.y / 2.0;
-            float halfLen = lineLen / 2.0;
-            sdf = sdCapsule(vec2(localX, yPx), vec2(0.0, centerY - halfLen), vec2(0.0, centerY + halfLen), radius);
-        }
-        insideBar = (sdf <= 0.0);
-    }
-
-    if (!insideBar) {
+    float coverage = barCoverage(norm, prevNorm, localX, yPx);
+    if (coverage <= 0.0) {
         fragColor = vec4(0.0);
         return;
     }
@@ -145,7 +192,7 @@ void main() {
         float shadowRange = ubuf.innerShadowV * 2.0;
         float tipShade = ubuf.shadowAlpha * 0.85;
         bool rounded = ubuf.roundedBars > 0.5;
-        float lineLen = norm * (ubuf.sourceSize.y - ubuf.barWidth);
+        float lineLen = norm * lineSpan();
         if (ubuf.centeredBars < 0.5) {
             float top = rounded ? 2.0 * radius + lineLen : barHeightPx;
             float dist = top - yPx;
@@ -164,5 +211,5 @@ void main() {
         }
     }
 
-    fragColor = vec4(clamp(barColor.rgb, 0.0, 1.0), barColor.a) * ubuf.qt_Opacity;
+    fragColor = vec4(clamp(barColor.rgb, 0.0, 1.0), barColor.a) * coverage * ubuf.qt_Opacity;
 }

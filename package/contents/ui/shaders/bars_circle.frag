@@ -14,6 +14,7 @@ layout(std140, binding = 0) uniform buf {
     float shadowAlpha;
     vec2  sourceSize;
     float hueShift;
+    float motionBlur;
 } ubuf;
 
 layout(binding = 1) uniform sampler2D dataTex;
@@ -62,6 +63,12 @@ float decodeValue(float col) {
     return (floor(t.r * 255.0 + 0.5) * 256.0 + floor(t.g * 255.0 + 0.5)) / 65535.0;
 }
 
+// Previous paint's value (B, 8 bit); within its precision of the current one it counts as unchanged, so still bars stay sharp
+float decodePrevValue(float col, float current) {
+    float prev = floor(texture(dataTex, vec2((col + 0.5) / ubuf.barCount, 0.5)).b * 255.0 + 0.5) / 255.0;
+    return abs(prev - current) <= 0.5 / 255.0 ? current : prev;
+}
+
 // Annular wedges, same geometry as DrawCanvas.barsCircle
 void main() {
     vec2 px = qt_TexCoord0 * ubuf.sourceSize - ubuf.sourceSize * 0.5;
@@ -79,13 +86,24 @@ void main() {
     float halfAngle = (angleStep - ubuf.spacing / innerRadius) / 2.0;
     float d = abs(a - (col + 0.5) * angleStep);
 
-    float value = clamp(decodeValue(col) * ubuf.sourceSize.y, 1.0, maxValue);
+    float rawValue = decodeValue(col);
+    float value = clamp(rawValue * ubuf.sourceSize.y, 1.0, maxValue);
     float barLength = value * (1.0 - ubuf.circleSize);
+    float prevValue = clamp(decodePrevValue(col, rawValue) * ubuf.sourceSize.y, 1.0, maxValue);
+    float prevLength = prevValue * (1.0 - ubuf.circleSize);
 
-    if (d > halfAngle || r < innerRadius || r > innerRadius + barLength) {
+    // Motion blur: a wedge only changes its length, so the covered shutter fraction falls off linearly
+    // from the shorter to the longer end of the last motionBlur part of the frame step
+    float startLength = mix(prevLength, barLength, 1.0 - ubuf.motionBlur);
+    float loLength = min(startLength, barLength);
+    float hiLength = max(startLength, barLength);
+    float rel = r - innerRadius;
+
+    if (d > halfAngle || rel < 0.0 || rel > hiLength) {
         fragColor = vec4(0.0);
         return;
     }
+    float coverage = rel <= loLength ? 1.0 : (hiLength - rel) / (hiLength - loLength);
 
     vec2 uv = ubuf.radialColors > 0.5 ? vec2(r / maxValue, 0.5) : vec2((col + 0.5) / ubuf.barCount, 0.5);
     vec4 color = shiftHue(texture(colorTex, uv), ubuf.hueShift);
@@ -102,5 +120,5 @@ void main() {
         color.rgb = color.rgb * (1.0 - darkness) + vec3(highlight);
     }
 
-    fragColor = vec4(clamp(color.rgb, 0.0, 1.0), color.a) * ubuf.qt_Opacity;
+    fragColor = vec4(clamp(color.rgb, 0.0, 1.0), color.a) * coverage * ubuf.qt_Opacity;
 }

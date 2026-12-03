@@ -43,6 +43,7 @@ KCM.SimpleKCM {
     property alias cfg_innerShadowEnabled: innerShadowCheckbox.checked
     property alias cfg_innerShadowH: innerShadowHSpinbox.value
     property alias cfg_innerShadowV: innerShadowVSpinbox.value
+    property alias cfg_motionBlur: motionBlurSpinbox.value
 
     readonly property bool vertical: {
         if (Plasmoid.formFactor == PlasmaCore.Types.Vertical) {
@@ -273,6 +274,13 @@ KCM.SimpleKCM {
                 from: 0
                 to: 999
                 enabled: root.cfg_visualizerStyle === Enum.VisualizerStyles.Blocks
+            }
+            SpinBox {
+                id: motionBlurSpinbox
+                Kirigami.FormData.label: i18n("Motion blur (%):")
+                from: 0
+                to: 100
+                enabled: root.cfg_visualizerStyle === Enum.VisualizerStyles.Bars
             }
 
             Kirigami.Separator {

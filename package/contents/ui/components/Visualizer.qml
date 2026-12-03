@@ -37,6 +37,8 @@ Item {
     required property int innerShadowV
     property list<int> values
     property bool debugMode: false
+    // fraction of each frame step drawn as motion blur (0 = off); GPU bars only
+    required property real motionBlur
     // false while the audio source is paused; stops color animation work
     property bool running: true
     readonly property bool animating: visible && running
@@ -226,23 +228,42 @@ Item {
         }
     }
 
-    // Data texture for the GPU renderers: barCount×1, value/height packed as 16 bit (R high, G low byte)
+    // Data texture for the GPU renderers: barCount×1, value/height packed as 16 bit (R high, G low byte),
+    // B = previous paint's value at 8 bit (motion blur start)
     Canvas {
         id: dataCanvas
         visible: false
         width: Math.max(1, root.barCount)
         height: 1
+        property var prevValues: []
         onPaint: {
             const ctx = getContext("2d");
             const n = root.barCount;
             const h = shadowWrapper.height || 1;
             const values = root.displayValues;
+            const prev = prevValues.length === n ? prevValues : null;
+            const current = new Array(n);
+            let moved = false;
             for (let i = 0; i < n; i++) {
-                const q = Math.round(Math.max(0, Math.min(1, values[i] / h)) * 65535);
-                ctx.fillStyle = `rgb(${q >> 8},${q & 255},0)`;
+                const v = values[i];
+                current[i] = v;
+                const q = Math.round(Math.max(0, Math.min(1, v / h)) * 65535);
+                const p = Math.round(Math.max(0, Math.min(1, (prev ? prev[i] : v) / h)) * 255);
+                ctx.fillStyle = `rgb(${q >> 8},${q & 255},${p})`;
                 ctx.fillRect(i, 0, 1, 1);
+                moved = moved || p !== Math.round(Math.max(0, Math.min(1, v / h)) * 255);
+            }
+            prevValues = current;
+            // once data stops (pause, stopped cava), repaint with B = current so no blur trail stays frozen
+            if (moved) {
+                blurSettleTimer.restart();
             }
         }
+    }
+    Timer {
+        id: blurSettleTimer
+        interval: 250
+        onTriggered: root.repaint()
     }
     ShaderEffectSource {
         id: dataSource
@@ -315,8 +336,14 @@ Item {
         }
     }
     onDisplayValuesChanged: repaint()
-    onUseGpuChanged: repaint()
-    onVisibleChanged: repaint()
+    onUseGpuChanged: {
+        dataCanvas.prevValues = [];
+        repaint();
+    }
+    onVisibleChanged: {
+        dataCanvas.prevValues = [];
+        repaint();
+    }
     onHeightChanged: repaint()
 
     Rectangle {
@@ -379,6 +406,7 @@ Item {
             property var dataTex: dataSource
             property var colorTex: colorSource
             property real hueShift: root.barHueShift
+            property real motionBlur: root.motionBlur
 
             fragmentShader: Qt.resolvedUrl("../shaders/bars_rect.frag.qsb")
         }
@@ -398,6 +426,7 @@ Item {
             property var dataTex: dataSource
             property var colorTex: colorSource
             property real hueShift: root.barHueShift
+            property real motionBlur: root.motionBlur
 
             fragmentShader: Qt.resolvedUrl("../shaders/bars_circle.frag.qsb")
         }

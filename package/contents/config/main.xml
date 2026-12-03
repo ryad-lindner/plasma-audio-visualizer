@@ -221,5 +221,8 @@
     <entry name="innerShadowV" type="Int">
       <default>5</default>
     </entry>
+    <entry name="motionBlur" type="Int">
+      <default>100</default>
+    </entry>
   </group>
 </kcfg>
