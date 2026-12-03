@@ -13,10 +13,46 @@ layout(std140, binding = 0) uniform buf {
     float innerShadowH;
     float shadowAlpha;
     vec2  sourceSize;
+    float hueShift;
 } ubuf;
 
 layout(binding = 1) uniform sampler2D dataTex;
 layout(binding = 2) uniform sampler2D colorTex;
+
+// Rotates the HSL hue of a premultiplied color; animated Hue colors move on the GPU instead of rebuilding the color texture
+vec3 rgb2hsl(vec3 c) {
+    float maxc = max(c.r, max(c.g, c.b));
+    float minc = min(c.r, min(c.g, c.b));
+    float l = (maxc + minc) * 0.5;
+    float d = maxc - minc;
+    if (d < 1e-5) {
+        return vec3(0.0, 0.0, l);
+    }
+    float s = d / (1.0 - abs(2.0 * l - 1.0));
+    float h;
+    if (maxc == c.r) {
+        h = mod((c.g - c.b) / d, 6.0);
+    } else if (maxc == c.g) {
+        h = (c.b - c.r) / d + 2.0;
+    } else {
+        h = (c.r - c.g) / d + 4.0;
+    }
+    return vec3(h / 6.0, s, l);
+}
+
+vec3 hsl2rgb(vec3 c) {
+    vec3 rgb = clamp(abs(mod(c.x * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+    return c.z + c.y * (rgb - 0.5) * (1.0 - abs(2.0 * c.z - 1.0));
+}
+
+vec4 shiftHue(vec4 c, float shift) {
+    if (shift == 0.0 || c.a <= 0.0) {
+        return c;
+    }
+    vec3 hsl = rgb2hsl(c.rgb / c.a);
+    hsl.x = fract(hsl.x + shift);
+    return vec4(hsl2rgb(hsl) * c.a, c.a);
+}
 
 const float PI = 3.14159265359;
 
@@ -52,7 +88,7 @@ void main() {
     }
 
     vec2 uv = ubuf.radialColors > 0.5 ? vec2(r / maxValue, 0.5) : vec2((col + 0.5) / ubuf.barCount, 0.5);
-    vec4 color = texture(colorTex, uv);
+    vec4 color = shiftHue(texture(colorTex, uv), ubuf.hueShift);
 
     if (ubuf.innerShadowH > 0.0) {
         float halfW = r * sin(halfAngle);

@@ -23,7 +23,7 @@ Qt 6 `ShaderEffect` maps QML properties to uniforms by name; GLSL reserved words
 
 ## Colors / animation
 
-`Utils.getColors(cfg, barCount, themeColor, animOffset)`; animation only for List and Hue sources (`Visualizer.animationEnabled`). Hue "Full spectrum" (`animation.perBar`) ignores hueStart/hueEnd. Timers stop when the visualizer is hidden or cava is not running.
+`Utils.getColors(cfg, barCount, themeColor, animOffset)`; animation only for List and Hue sources (`Visualizer.animationEnabled`). Animated Hue in per-bar column textures (GPU, not wave, horizontal or circle) is built once with offset 0; the bar/block shaders rotate the HSL hue via `hueShift` / `inactiveHueShift` uniforms (`shiftHue()`, duplicated per shader). Gradients keep the JS path, since hue rotation after RGB interpolation differs. Hue "Full spectrum" (`animation.perBar`) ignores hueStart/hueEnd. Timers stop when the visualizer is hidden or cava is not running.
 
 ## Pause when covered
 

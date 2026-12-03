@@ -45,12 +45,18 @@ Item {
     property real waveFillColorsAnimOffset: 0
     property real inactiveBlockColorsAnimOffset: 0
 
+    // Animated Hue colors in per-bar column textures stay static; the shaders rotate the hue by these uniforms
+    readonly property bool gpuHueBar: gpuHueAnimated(root.barColorsCfg)
+    readonly property bool gpuHueInactive: gpuHueAnimated(root.inactiveBlockColorsCfg)
+    readonly property real barHueShift: gpuHueBar ? hueShift(root.barColorsAnimOffset) : 0
+    readonly property real inactiveHueShift: gpuHueInactive ? hueShift(root.inactiveBlockColorsAnimOffset) : 0
+
     property list<color> barColors: Utils.getColors(root.barColorsCfg, barCount,
-        kirigamiColorItem.Kirigami.Theme[root.barColorsCfg.systemColor], root.barColorsAnimOffset)
+        kirigamiColorItem.Kirigami.Theme[root.barColorsCfg.systemColor], gpuHueBar ? 0 : root.barColorsAnimOffset)
     property list<color> waveFillColors: Utils.getColors(root.waveFillColorsCfg, barCount,
         kirigamiColorItem2.Kirigami.Theme[root.waveFillColorsCfg.systemColor], root.waveFillColorsAnimOffset)
     property list<color> inactiveBlockColors: Utils.getColors(root.inactiveBlockColorsCfg, barCount,
-        kirigamiColorItem.Kirigami.Theme[root.inactiveBlockColorsCfg.systemColor], root.inactiveBlockColorsAnimOffset)
+        kirigamiColorItem.Kirigami.Theme[root.inactiveBlockColorsCfg.systemColor], gpuHueInactive ? 0 : root.inactiveBlockColorsAnimOffset)
 
     readonly property list<int> displayValues: {
         if (root.debugMode && root.values.length > 0) {
@@ -84,6 +90,19 @@ Item {
     function animationEnabled(cfg) {
         return (cfg.animation?.enabled ?? false)
             && (cfg.sourceType === Enum.ColorSourceType.List || cfg.sourceType === Enum.ColorSourceType.Hue);
+    }
+
+    // Only nearest-sampled per-bar columns (ColorTexture.perBarColumns) can be rotated exactly;
+    // gradients interpolate in RGB, where a later hue rotation gives different colors
+    function gpuHueAnimated(cfg) {
+        return root.useGpu && !root.isWaveMode && root.barCount > 1
+            && (root.circleMode || cfg.colorsOrientation === 0)
+            && cfg.sourceType === Enum.ColorSourceType.Hue && root.animationEnabled(cfg);
+    }
+
+    function hueShift(offset) {
+        const turns = offset / 360;
+        return turns - Math.floor(turns);
     }
 
     function startColorAnimation(cfg, anim, offsetProperty) {
@@ -359,6 +378,7 @@ Item {
             property vector2d sourceSize: Qt.vector2d(width, height)
             property var dataTex: dataSource
             property var colorTex: colorSource
+            property real hueShift: root.barHueShift
 
             fragmentShader: Qt.resolvedUrl("../shaders/bars_rect.frag.qsb")
         }
@@ -377,6 +397,7 @@ Item {
             property vector2d sourceSize: Qt.vector2d(width, height)
             property var dataTex: dataSource
             property var colorTex: colorSource
+            property real hueShift: root.barHueShift
 
             fragmentShader: Qt.resolvedUrl("../shaders/bars_circle.frag.qsb")
         }
@@ -399,6 +420,8 @@ Item {
             property var dataTex: dataSource
             property var colorTex: colorSource
             property var inactiveTex: inactiveSource
+            property real hueShift: root.barHueShift
+            property real inactiveHueShift: root.inactiveHueShift
 
             fragmentShader: Qt.resolvedUrl("../shaders/blocks_rect.frag.qsb")
         }
@@ -422,6 +445,8 @@ Item {
             property var dataTex: dataSource
             property var colorTex: colorSource
             property var inactiveTex: inactiveSource
+            property real hueShift: root.barHueShift
+            property real inactiveHueShift: root.inactiveHueShift
 
             fragmentShader: Qt.resolvedUrl("../shaders/blocks_circle.frag.qsb")
         }
