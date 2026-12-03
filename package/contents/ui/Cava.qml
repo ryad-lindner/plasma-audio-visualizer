@@ -115,6 +115,11 @@ EOF'
         id: process
         onStdoutChanged: {
             let output = process.stdout.trim();
+            // The fallback monitor clears stdout when cava stops; keep a silent frame instead of a single NaN bar
+            if (output === "") {
+                root.values = new Array(root.barCount).fill(0);
+                return;
+            }
             if (output.endsWith(';')) {
                 output = output.slice(0, -1);
             }
