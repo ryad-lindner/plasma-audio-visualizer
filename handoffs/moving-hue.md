@@ -1,49 +1,58 @@
 # Handoff: moving-hue
 
 ## For Next Agent
-- Read this first, then `HANDOFF.md` (architecture notes) and `git log -1` on `feat-moving-hue`.
+- Read this first, then `HANDOFF.md` (architecture notes) and `git log --oneline -8` on `feat-moving-hue`.
 - Task: `moving-hue` (no ticket).
-- Last updated: 2026-11-28T10:58+01:00.
-- Current branch: `feat-moving-hue` (fork `ryad-lindner/plasma-audio-visualizer`), based on upstream `luisbocanegra/plasma-audio-visualizer` main `5eee7d8`.
-- Next action: visual QA of the modes listed under Verification, then decide whether to open a PR to the fork's `main` or upstream.
+- Last updated: 2026-12-03T20:40+01:00.
+- Current branch: `feat-moving-hue` (fork `ryad-lindner/plasma-audio-visualizer`, `origin` now HTTPS, tracking set), based on upstream `luisbocanegra/plasma-audio-visualizer` main `5eee7d8`. In sync with `origin` at `d15ddb1`.
+- Next action: none pending. Open decision: whether to open a PR (fork `main` or upstream).
 
 ## Purpose
-Moving hue/list color animation, GPU rendering, 3D shadows and desktop auto-size for the Kurve Plasma 6 audio visualizer, kept in sync with upstream.
+Moving hue/list color animation, GPU rendering, 3D shadows, motion blur and desktop auto-size for the Kurve Plasma 6 audio visualizer, kept in sync with upstream.
 
 ## Current State
-- Done: rebased onto upstream 3.6.1+; hybrid renderer (GPU shaders for bars/blocks rect+circle and curved rect wave, upstream Canvas for square/triangle/circle wave and simulated waveform); shader geometry matched to upstream `drawCanvas.js`; 16-bit data texture; small color textures repainted only when used; color animation gated on List/Hue and visibility; "pause when covered" for desktop widgets with a translucent-app ignore list; fixes in `drawCanvas.js` and the cava auto-start vs pause race.
-- Reviewed: 3 coder-loop review rounds plus one for the ignore list, final verdict clean.
-- Not done: no upstream PR; circle wave GPU shader removed (Canvas handles it); outer shadow cost scales with its size; wave stroke reach capped at 16 segments.
+- Done (2026-11-28): hybrid GPU/Canvas renderer, 16-bit data texture, color animation gated on visibility, pause when covered with translucent-app ignore list.
+- Done (2026-12-03):
+  - `628296f` silent frame instead of a single dot while cava restarts (fallback monitor clears stdout on stop).
+  - `e0d4707` animated Hue rotated on the GPU (`shiftHue()`, `hueShift`/`inactiveHueShift` uniforms) for per-bar column textures only; gradients keep the JS path.
+  - `d15ddb1` motion blur for GPU bars (rect + circle), config `motionBlur` 0-100 %, default 100; previous paint's value in the data texture's B channel; analytic coverage via `requiredNorm()`; `blurSettleTimer` clears trails after data stops.
+- Reviewed: coder-loop, both changes clean after 2 rounds each.
+- Not done: no PR; C++ process plugin not installed (fallback python relay in use).
 
 ## Key Context
-- Remotes: `origin` = fork (SSH key may need an unlocked agent; HTTPS via `gh` works), `upstream` = luisbocanegra/plasma-audio-visualizer. Never push to upstream.
-- A Plasma/Discover widget update replaced the dev install with upstream 3.6.1 once, which looked like "hue stopped moving". Check the installed `metadata.json` version first when behavior looks like stock upstream.
-- User preferences: performance matters most; translucent ghostty over the desktop widget should still show the visualizer (accepted: it then keeps running at full cost).
-- Visual check without disturbing the user for long: toggle Show Desktop via `qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Show Desktop"`, screenshot with `spectacle -b -n -f -o <file>`.
+- Remotes: `origin` = fork via HTTPS (`gh` credentials), `upstream` = luisbocanegra/plasma-audio-visualizer. Never push to upstream.
+- A Plasma/Discover widget update replaced the dev install with upstream once. Check the installed `metadata.json` version first when behavior looks like stock upstream.
+- User preferences: performance matters, but current load is accepted as good enough; prefers fast bars (no extra smoothing); likes motion blur at 100 %.
+- Perf baseline (120 fps, 4K, active): plasmashell ~6.9 % of one core (GUI thread ~4.2 %, render thread ~1.4 %), cava ~2 %, python relay ~1.1 %; paused ~0.2 %. Biggest cost is the fallback WebSocket transport (~3.3 %).
+- Visual/CPU check without disturbing the user for long: toggle Show Desktop via `qdbus6 org.kde.kglobalaccel /component/kwin invokeShortcut "Show Desktop"`, screenshot with `spectacle -b -n -f -o <file>`, sample `top -b -d 10 -n 2 -p <pids>`.
 
 ## Decisions
-- Hybrid renderer instead of porting every upstream feature to GLSL: keeps upstream features working with less risk.
-- Circle mode: static colors radial (like upstream), animated List/Hue angular per bar so the animation rotates.
-- Centered GPU bars mirror the vertical gradient from the center (kept from the branch, differs from Canvas).
-- Covered-pause: single window fully containing the widget (clipped to available screen area); translucency cannot be detected on Wayland, hence the ignore list. Default on.
+- Hybrid renderer instead of porting every upstream feature to GLSL.
+- GPU hue rotation only for nearest-sampled per-bar columns: hue rotation after RGB interpolation gives wrong gradient colors.
+- Motion blur instead of more cava smoothing (user wants fast bars); blocks, wave and Canvas fallback excluded.
+- Rejected after measurement: `putImageData` for the data texture (not faster, 3-arg form is a no-op in Qt), Canvas as direct texture provider (no CPU change), rebuilding cava, extra threading (WorkerScript/threaded Canvas cost more than they save), adaptive sync (compositor-controlled, `Vrr: Automatic` only for fullscreen windows).
+- C++ plugin: optional; user-local install possible (prefix `~/.local` + `QML_IMPORT_PATH` in `~/.config/plasma-workspace/env/`), only if leaked cava processes bother the user.
 - Pending: whether to upstream any of this.
 
 ## Files And Artifacts
-- `package/contents/ui/components/Visualizer.qml`, `package/contents/ui/shaders/*.frag` (+ `.qsb`), `package/contents/ui/main.qml`, `package/contents/ui/TasksModel.qml`, `package/contents/ui/code/utils.js`, `package/contents/ui/components/FormColors.qml`, `package/contents/ui/configCava.qml`, `package/contents/ui/configVisualizer.qml`, `package/contents/config/main.xml`, `Makefile`, `HANDOFF.md`.
+- `package/contents/ui/components/Visualizer.qml`, `package/contents/ui/shaders/*.frag` (+ `.qsb`), `package/contents/ui/Cava.qml`, `package/contents/ui/CompactRepresentation.qml`, `package/contents/ui/configVisualizer.qml`, `package/contents/config/main.xml`, `HANDOFF.md`.
 
 ## Verification
-- Run: `make shaders`, `/usr/lib/qt6/bin/qmllint` (`/usr/bin/qmllint` is Qt 5 and rejects Qt 6 syntax), `node --check` on JS, `xmllint --noout package/contents/config/main.xml`, `make install && make replace` with a clean plasmashell journal.
-- Manual: rect rounded centered bars render; hue moves (pixel colors differ 1.5 s apart); cava stops when an opaque window covers the widget and resumes on Show Desktop; runs under ignored ghostty. plasmashell CPU about 0.2% paused vs 3.8% running.
-- Still needed: on-screen QA of circle bars/blocks, centered blocks, wave rect with fill, vertical gradients, inner/outer shadow, Canvas fallback modes.
+- Run: `make shaders`, `/usr/lib/qt6/bin/qmllint` (`/usr/bin/qmllint` is Qt 5 and rejects Qt 6 syntax), `node --check` on JS, `xmllint --noout package/contents/config/main.xml`, `make deploy` with a clean plasmashell journal.
+- Qt logs from CLI tools go to journald; use `QT_FORCE_STDERR_LOGGING=1`. Offscreen `qml` cannot render `ShaderEffect`.
+- Manual (done): hue moves; silent frame on resume; motion blur smooth on rect bars, still bars sharp.
+- Still needed: on-screen QA of circle bars (incl. blur), blocks rect/circle, wave rect with fill, vertical gradients, inner/outer shadow, Canvas fallback modes.
 
 ## Risks And Assumptions
-- With the fallback process monitor (C++ plugin not installed), each `plasmashell --replace` leaks the previous cava process; `make build-plugin` (sudo) likely avoids it.
+- Fallback process monitor leaks the previous cava process on each `plasmashell --replace`.
 - `.qsb` files are committed and must be rebuilt (`make shaders`) after editing `.frag` files.
+- `shiftHue()` and `decodeValue()` are duplicated per shader; keep copies in sync.
+- With 3D depth (`innerShadowV`) on, the tip shade stays at the solid edge, not at the end of the blur trail (accepted).
 
 ## Load First
 - `coder` for changes, `reviewer` before any PR.
 
 ## Next Action
-1. Visual QA of the remaining modes (see Verification).
-2. Optionally install the C++ process plugin to avoid leaked cava processes.
+1. Optional: QA of the remaining modes (see Verification).
+2. Optional: user-local C++ plugin install.
 3. Decide on a PR (fork `main` or upstream).
